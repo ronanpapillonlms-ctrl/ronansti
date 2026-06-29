@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Outil d'estimation immobilière — Sporting</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Source+Sans+3:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --ink:#0F1A2E;--ink2:#2A3650;--ink3:#5A6882;
+  --copper:#B87333;--copper2:#9A5E28;--copperbg:#F8F0E6;
+  --green:#2E7D5B;--greenbg:#E8F4EE;
+  --red:#C0392B;--redbg:#FDECEA;
+  --amber:#D4820A;--amberbg:#FCEBC4;
+  --blue:#2E5DA8;--bluebg:#E8EFF8;
+  --bg:#F4F1EB;--white:#FFF;--line:#D8D2C8;
+}
+body{font-family:'Source Sans 3',sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+
+/* HEADER MINIMAL */
+.topbar{background:var(--ink);padding:14px 20px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50}
+.topbar-brand{color:var(--copper);font-family:'Playfair Display',serif;font-size:1.05rem;font-weight:700}
+.topbar-sub{color:rgba(255,255,255,.5);font-size:.72rem}
+
+.container{max-width:920px;margin:0 auto;padding:24px 16px 40px}
+
+/* CARDS */
+.card{background:var(--white);border-radius:12px;padding:24px;margin-bottom:18px;border:1px solid var(--line);box-shadow:0 2px 12px rgba(15,26,46,.05)}
+.card-head{display:flex;align-items:center;gap:10px;padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--bg)}
+.card-icon{width:36px;height:36px;border-radius:8px;background:var(--copperbg);display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0}
+.card-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--ink)}
+.card-step{font-size:.7rem;color:var(--copper2);font-weight:700;text-transform:uppercase;letter-spacing:.1em}
+
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.fg-3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
+@media(max-width:520px){.fg,.fg-3{grid-template-columns:1fr}}
+.field label{display:block;font-size:.78rem;font-weight:600;color:var(--ink2);margin-bottom:4px}
+.field input,.field select,.field textarea{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:6px;font-family:'Source Sans 3',sans-serif;font-size:.88rem;color:var(--ink);background:var(--white);transition:border .2s}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--copper)}
+.field textarea{resize:vertical;min-height:60px;font-family:inherit}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 20px;background:var(--copper);color:#fff;border:none;border-radius:6px;font-family:inherit;font-size:.85rem;font-weight:700;cursor:pointer;text-transform:uppercase;letter-spacing:.04em;transition:all .15s}
+.btn:hover{background:var(--copper2)}
+.btn-full{width:100%;padding:14px}
+.btn-ink{background:var(--ink)}
+.btn-ink:hover{background:var(--ink2)}
+.btn-blue{background:var(--blue)}
+.btn-blue:hover{background:#244A8A}
+.btn-out{background:transparent;border:1.5px solid var(--line);color:var(--ink3);text-transform:none;font-weight:600}
+.btn-out:hover{border-color:var(--ink);color:var(--ink)}
+
+/* GÉORISQUES */
+.flag-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--bg);font-size:.84rem}
+.flag-row:last-child{border-bottom:none}
+.flag-row input[type=checkbox]{width:18px;height:18px;accent-color:var(--red);flex-shrink:0}
+.flag-label{flex:1}
+
+/* SECTOR DATA */
+.stat-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:14px}
+@media(max-width:520px){.stat-grid{grid-template-columns:1fr}}
+.stat{background:var(--bg);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:2px}
+.stat-label{font-size:.68rem;color:var(--ink3);font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.stat-val{font-family:'Playfair Display',serif;font-size:1.15rem;color:var(--ink);font-weight:700}
+.stat-sub{font-size:.7rem;color:var(--ink3)}
+
+/* LIENS RAPIDES */
+.link-btn{display:flex;align-items:center;gap:10px;padding:11px 14px;background:var(--bluebg);border:1px solid var(--blue);border-radius:6px;cursor:pointer;font-family:inherit;font-size:.8rem;font-weight:600;color:var(--blue);text-align:left;width:100%;margin-bottom:6px}
+.link-btn:hover{background:#D5E1F4}
+.link-btn .arrow{margin-left:auto;font-size:1rem}
+
+/* MAP */
+#map{height:380px;border-radius:8px;border:1px solid var(--line);margin-bottom:14px;z-index:1}
+
+/* COMPARABLES TABLE */
+.comp-table{width:100%;border-collapse:collapse;font-size:.78rem;margin-bottom:8px}
+.comp-table th{text-align:left;padding:8px;background:var(--bg);font-weight:700;font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--ink3)}
+.comp-table td{padding:8px;border-bottom:1px solid var(--bg)}
+.comp-table input{width:100%;padding:5px 6px;border:1px solid var(--line);border-radius:4px;font-size:.78rem;font-family:inherit}
+.comp-table .del-btn{background:none;border:none;color:var(--red);cursor:pointer;font-size:1rem}
+
+/* AJUSTEMENTS */
+.adj-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--bg)}
+.adj-row:last-child{border-bottom:none}
+.adj-label{flex:1;font-size:.82rem}
+.adj-input{width:80px;padding:6px 8px;border:1.5px solid var(--line);border-radius:4px;font-size:.8rem;text-align:right;font-family:inherit}
+.adj-unit{font-size:.72rem;color:var(--ink3);width:30px}
+
+/* RÉSULTAT */
+.result-block{background:linear-gradient(135deg,var(--ink),var(--ink2));border-radius:12px;padding:28px;text-align:center;color:#fff;margin-bottom:16px}
+.result-label{font-size:.72rem;color:var(--copper);font-weight:700;text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px}
+.result-val{font-family:'Playfair Display',serif;font-size:2.4rem;font-weight:700}
+.result-range{font-size:.85rem;color:rgba(255,255,255,.6);margin-top:6px}
+
+.toggle-link{background:none;border:none;color:var(--copper);cursor:pointer;font-family:inherit;font-size:.82rem;font-weight:600;text-decoration:underline}
+</style>
+</head>
+<body>
+
+<!-- ÉCRAN DE PROTECTION PAR CODE -->
+<div id="auth-overlay" style="position:fixed;top:0;left:0;right:0;bottom:0;background:linear-gradient(135deg,#0F1A2E,#2A3650);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;">
+  <div style="background:#fff;border-radius:16px;padding:40px 32px;max-width:400px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.3);text-align:center;">
+    <div style="font-size:3rem;margin-bottom:8px;">🔒</div>
+    <div style="font-family:Playfair Display,serif;font-size:1.4rem;color:#0F1A2E;margin-bottom:4px;font-weight:700;">Accès sécurisé</div>
+    <div style="font-size:.82rem;color:#5A6882;margin-bottom:24px;">Outil d'estimation Sporting Immobilier</div>
+
+    <input type="password" id="auth-code" placeholder="Code d'accès" autocomplete="off"
+           onkeydown="if(event.key==='Enter') verifierCode()"
+           style="width:100%;padding:14px;border:1.5px solid #D8D2C8;border-radius:8px;font-family:inherit;font-size:1rem;text-align:center;letter-spacing:.1em;margin-bottom:12px;">
+
+    <button onclick="verifierCode()" style="width:100%;padding:14px;background:#B87333;color:#fff;border:none;border-radius:8px;font-family:inherit;font-size:.9rem;font-weight:700;cursor:pointer;text-transform:uppercase;letter-spacing:.04em;">Accéder à l'outil</button>
+
+    <div id="auth-error" style="display:none;font-size:.78rem;color:#C0392B;margin-top:12px;font-weight:600;">❌ Code incorrect</div>
+    <div style="font-size:.7rem;color:#8A9AB0;margin-top:20px;line-height:1.5;font-style:italic;">Pour usage interne uniquement.<br>Ne pas partager le code d'accès.</div>
+  </div>
+</div>
+
+<script>
+// CODE D'ACCÈS — modifiable dans le code source
+var CODE_ACCES = 'SPORTING2026';
+
+function verifierCode(){
+  var saisi = document.getElementById('auth-code').value.trim();
+  if(saisi === CODE_ACCES){
+    document.getElementById('auth-overlay').style.display = 'none';
+    sessionStorage.setItem('estim_auth', '1');
+  } else {
+    var err = document.getElementById('auth-error');
+    err.style.display = 'block';
+    setTimeout(function(){ err.style.display = 'none'; }, 3000);
+    document.getElementById('auth-code').value = '';
+    document.getElementById('auth-code').focus();
+  }
+}
+
+// Si déjà authentifié dans cette session, ne pas redemander
+if(sessionStorage.getItem('estim_auth') === '1'){
+  document.getElementById('auth-overlay').style.display = 'none';
+}
+
+document.addEventListener('DOMContentLoaded', function(){
+  if(sessionStorage.getItem('estim_auth') !== '1'){
+    document.getElementById('auth-code').focus();
+  }
+});
+</script>
+
+
+<div class="topbar">
+  <div>
+    <div class="topbar-brand">🏛 Outil d'estimation</div>
+    <div class="topbar-sub">Sporting Immobilier · Usage interne</div>
+  </div>
+  <button class="btn" onclick="exporterPDF()">📄 Exporter PDF</button>
+</div>
+
+<div class="container">
+
+  <!-- ═══════════════ 1. ADRESSE DU BIEN ═══════════════ -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-icon">📍</div>
+      <div>
+        <div class="card-step">Étape 1</div>
+        <div class="card-title">Adresse du bien à estimer</div>
+      </div>
+    </div>
+    <div class="field" style="margin-bottom:10px">
+      <label>Numéro et rue</label>
+      <input type="text" id="rue" placeholder="ex : 12 rue Sainte-Catherine">
+    </div>
+    <div class="fg">
+      <div class="field"><label>Ville</label><input type="text" id="ville" placeholder="ex : Bordeaux" oninput="autoCP()"></div>
+      <div class="field"><label>Code postal (auto)</label><input type="text" id="cp" readonly style="background:var(--bg)"></div>
+    </div>
+    <button class="btn btn-blue btn-full" onclick="chargerSecteur()">🔍 Charger les données du secteur</button>
+    <div id="charge-status" style="font-size:.78rem;color:var(--ink3);text-align:center;margin-top:8px;display:none"></div>
+  </div>
+
+  <!-- ═══════════════ 2. CARACTÉRISTIQUES DU BIEN ═══════════════ -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-icon">🏠</div>
+      <div>
+        <div class="card-step">Étape 2</div>
+        <div class="card-title">Caractéristiques du bien</div>
+      </div>
+    </div>
+    <div class="fg-3">
+      <div class="field">
+        <label>Type</label>
+        <select id="type"><option value="appartement">Appartement</option><option value="maison">Maison</option><option value="local">Local commercial</option><option value="terrain">Terrain</option></select>
+      </div>
+      <div class="field"><label>Surface habitable (m²)</label><input type="number" id="surface" placeholder="70"></div>
+      <div class="field"><label>Surface terrain (m²)</label><input type="number" id="terrain" placeholder="0"></div>
+    </div>
+    <div class="fg-3">
+      <div class="field"><label>Nb de pièces</label><input type="number" id="pieces" placeholder="3"></div>
+      <div class="field"><label>Année construction</label><input type="text" id="annee" placeholder="ex : 1985"></div>
+      <div class="field">
+        <label>État général</label>
+        <select id="etat"><option value="neuf">Neuf / refait à neuf</option><option value="bon" selected>Bon état</option><option value="rafraichir">À rafraîchir</option><option value="renover">À rénover</option></select>
+      </div>
+    </div>
+    <div class="fg-3">
+      <div class="field">
+        <label>Étage</label>
+        <select id="etage"><option value="rdc">RDC</option><option value="bas">Bas (1-2)</option><option value="moyen" selected>Moyen (3-5)</option><option value="haut">Haut (6+)</option><option value="dernier">Dernier étage</option></select>
+      </div>
+      <div class="field">
+        <label>Exposition</label>
+        <select id="exposition"><option value="sud">Sud</option><option value="ouest">Ouest</option><option value="est">Est</option><option value="nord">Nord</option><option value="multi" selected>Multi-expositions</option></select>
+      </div>
+      <div class="field">
+        <label>Ascenseur</label>
+        <select id="ascenseur"><option value="oui">Oui</option><option value="non" selected>Non</option><option value="na">N/A</option></select>
+      </div>
+    </div>
+    <div class="fg-3">
+      <div class="field">
+        <label>Parking / Garage</label>
+        <select id="parking"><option value="non" selected>Non</option><option value="exterieur">Place extérieure</option><option value="box">Box / Garage</option><option value="double">Double</option></select>
+      </div>
+      <div class="field">
+        <label>Extérieur</label>
+        <select id="exterieur"><option value="non" selected>Aucun</option><option value="balcon">Balcon</option><option value="terrasse">Terrasse</option><option value="jardin">Jardin</option></select>
+      </div>
+      <div class="field">
+        <label>Vue</label>
+        <select id="vue"><option value="standard" selected>Standard</option><option value="degagee">Dégagée</option><option value="exceptionnelle">Exceptionnelle</option><option value="vis-a-vis">Vis-à-vis</option></select>
+      </div>
+    </div>
+    <div class="field">
+      <label>Notes / Particularités</label>
+      <textarea id="notes" placeholder="Cheminée, parquet, hauteur sous plafond, copropriété, charges, travaux récents..."></textarea>
+    </div>
+  </div>
+
+  <!-- ═══════════════ 2bis. PHOTOS DU BIEN ═══════════════ -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-icon">📸</div>
+      <div>
+        <div class="card-step">Étape 2 bis</div>
+        <div class="card-title">Photos du bien</div>
+      </div>
+    </div>
+    <div style="font-size:.78rem;color:var(--ink3);margin-bottom:14px;">Les photos seront intégrées dans l'avis de valeur PDF. Limite recommandée : 6 photos.</div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
+      <label style="display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;background:var(--bg);border:2px dashed var(--line);border-radius:8px;cursor:pointer;font-size:.8rem;font-weight:600;color:var(--ink3);">
+        📷 Prendre une photo
+        <input type="file" accept="image/*" capture="environment" onchange="ajoutPhoto(this)" style="display:none">
+      </label>
+      <label style="display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;background:var(--bg);border:2px dashed var(--line);border-radius:8px;cursor:pointer;font-size:.8rem;font-weight:600;color:var(--ink3);">
+        🖼️ Importer depuis la galerie
+        <input type="file" accept="image/*" multiple onchange="ajoutPhotos(this)" style="display:none">
+      </label>
+    </div>
+
+    <div id="photos-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;"></div>
+    <div id="photos-count" style="font-size:.72rem;color:var(--ink3);margin-top:8px;text-align:center;"></div>
+  </div>
+
+  <!-- ═══════════════ 3. GÉORISQUES (alerte manuelle + lien) ═══════════════ -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-icon">⚠️</div>
+      <div>
+        <div class="card-step">Étape 3</div>
+        <div class="card-title">Points de vigilance Géorisques</div>
+      </div>
+    </div>
+    <button class="link-btn" onclick="ouvrirGeorisques()" style="margin-bottom:14px">
+      🌍 <span><b>Consulter Géorisques pour cette adresse</b><br><span style="font-weight:400;font-size:.7rem;color:var(--ink3)">Vérifiez les risques avant de cocher ci-dessous</span></span><span class="arrow">→</span>
+    </button>
+    <div id="flags">
+      <div class="flag-row"><input type="checkbox" id="f_inondation"><label class="flag-label" for="f_inondation">🌊 Risque inondation</label></div>
+      <div class="flag-row"><input type="checkbox" id="f_argile"><label class="flag-label" for="f_argile">🟤 Retrait-gonflement des argiles</label></div>
+      <div class="flag-row"><input type="checkbox" id="f_seisme"><label class="flag-label" for="f_seisme">🌍 Zone sismique</label></div>
+      <div class="flag-row"><input type="checkbox" id="f_radon"><label class="flag-label" for="f_radon">☢️ Radon (potentiel élevé)</label></div>
+      <div class="flag-row"><input type="checkbox" id="f_pollution"><label class="flag-label" for="f_pollution">🏭 Sites pollués à proximité</label></div>
+      <div class="flag-row"><input type="checkbox" id="f_tmd"><label class="flag-label" for="f_tmd">🚛 TMD (Transport matières dangereuses)</label></div>
+      <div class="flag-row"><input type="checkbox" id="f_industriel"><label class="flag-label" for="f_industriel">🏗️ Risque industriel / ICPE</label></div>
+      <div class="flag-row"><input type="checkbox" id="f_mouvement"><label class="flag-label" for="f_mouvement">⛰️ Mouvement de terrain</label></div>
+    </div>
+    <div class="field" style="margin-top:12px"><label>Commentaire</label><textarea id="geo_commentaire" placeholder="Précisions sur les risques identifiés..."></textarea></div>
+  </div>
+
+  <!-- ═══════════════ 4. DONNÉES SECTEUR ═══════════════ -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-icon">📊</div>
+      <div>
+        <div class="card-step">Étape 4</div>
+        <div class="card-title">Données socio-économiques du secteur</div>
+      </div>
+    </div>
+    <div class="stat-grid">
+      <div class="stat"><div class="stat-label">Population</div><div class="stat-val" id="s_population">—</div><div class="stat-sub" id="s_pop_sub">commune</div></div>
+      <div class="stat"><div class="stat-label">Revenu médian</div><div class="stat-val" id="s_revenu"><input class="adj-input" id="i_revenu" placeholder="ex : 24 500" style="width:100%;text-align:left;border:none;background:transparent;font-family:Playfair Display,serif;font-size:1.15rem;font-weight:700;color:var(--ink)"></div><div class="stat-sub">€/an/ménage · à compléter via INSEE</div></div>
+      <div class="stat"><div class="stat-label">Taux de chômage</div><div class="stat-val"><input class="adj-input" id="i_chomage" placeholder="ex : 8.5" style="width:100%;text-align:left;border:none;background:transparent;font-family:Playfair Display,serif;font-size:1.15rem;font-weight:700;color:var(--ink)"> %</div><div class="stat-sub">15-64 ans</div></div>
+      <div class="stat"><div class="stat-label">% Cadres et prof. sup.</div><div class="stat-val"><input class="adj-input" id="i_csp_cadres" placeholder="ex : 22" style="width:100%;text-align:left;border:none;background:transparent;font-family:Playfair Display,serif;font-size:1.15rem;font-weight:700;color:var(--ink)"> %</div><div class="stat-sub">CSP +</div></div>
+      <div class="stat"><div class="stat-label">% Employés / Ouvriers</div><div class="stat-val"><input class="adj-input" id="i_csp_emp" placeholder="ex : 38" style="width:100%;text-align:left;border:none;background:transparent;font-family:Playfair Display,serif;font-size:1.15rem;font-weight:700;color:var(--ink)"> %</div><div class="stat-sub">CSP populaires</div></div>
+      <div class="stat"><div class="stat-label">% Logements vacants</div><div class="stat-val"><input class="adj-input" id="i_vacants" placeholder="ex : 6" style="width:100%;text-align:left;border:none;background:transparent;font-family:Playfair Display,serif;font-size:1.15rem;font-weight:700;color:var(--ink)"> %</div><div class="stat-sub">indicateur de tension</div></div>
+    </div>
+    <div id="insee-status" style="font-size:.75rem;color:var(--ink3);text-align:center;margin-bottom:8px;display:none;"></div>
+    <div style="font-size:.75rem;color:var(--amberbg);background:var(--amberbg);border:1px solid var(--amber);border-radius:6px;padding:8px 12px;margin-bottom:12px;color:var(--ink);font-size:.78rem;">
+      ✏️ Toutes les valeurs sont <b>modifiables</b> — cliquez sur un champ pour l'éditer manuellement
+    </div>
+    <div style="font-size:.78rem;color:var(--ink3);margin-bottom:10px">Consulter aussi :</div>
+    <button class="link-btn" onclick="ouvrirInsee()">📊 <span><b>INSEE</b> — Fiche détaillée commune</span><span class="arrow">→</span></button>
+    <button class="link-btn" onclick="ouvrirMeilleursAgents()">📈 <span><b>MeilleursAgents</b> — Prix au m² et tendance</span><span class="arrow">→</span></button>
+    <button class="link-btn" onclick="ouvrirCadastre()">🗺️ <span><b>Cadastre</b> — Plan parcellaire</span><span class="arrow">→</span></button>
+  </div>
+
+  <!-- ═══════════════ 5. COMPARABLES DVF ═══════════════ -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-icon">💰</div>
+      <div>
+        <div class="card-step">Étape 5</div>
+        <div class="card-title">Comparables DVF (ventes récentes)</div>
+      </div>
+    </div>
+    <button class="btn btn-full" onclick="chargerDVF()" style="background:var(--copper);margin-bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;">
+      💰 Charger les ventes DVF automatiquement (5 ans)
+    </button>
+    <button class="link-btn" onclick="ouvrirDVF()" style="margin-bottom:14px">
+      🔗 <span><b>Voir sur la carte DVF officielle</b><br><span style="font-weight:400;font-size:.7rem;color:var(--ink3)">Pour consulter la carte interactive de l'État</span></span><span class="arrow">→</span>
+    </button>
+    <div id="dvf-status" style="font-size:.75rem;color:var(--ink3);text-align:center;margin-bottom:8px;display:none;"></div>
+    <div id="dvf-auto-results" style="display:none;margin-bottom:14px;">
+      <div id="dvf-summary-auto" style="background:var(--copperbg);border-radius:8px;padding:14px;margin-bottom:10px;text-align:center;display:none;">
+        <div style="font-size:.7rem;color:var(--copper2);font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px;">Prix médian au m² (5 dernières années)</div>
+        <div id="dvf-median-auto" style="font-family:Playfair Display,serif;font-size:1.8rem;color:var(--ink);">—</div>
+        <div id="dvf-count-auto" style="font-size:.72rem;color:var(--ink3);margin-top:2px;">—</div>
+      </div>
+      <div style="font-size:.72rem;color:var(--ink3);margin-bottom:6px;font-weight:600;">Ventes similaires chargées :</div>
+      <div id="dvf-list-auto" style="max-height:260px;overflow-y:auto;"></div>
+    </div>
+
+    <div id="map"></div>
+
+    <div style="font-size:.78rem;color:var(--ink3);margin-bottom:10px">Ajoutez les comparables pertinents (adresse → géolocalisation automatique sur la carte) :</div>
+
+    <table class="comp-table">
+      <thead><tr><th>Adresse</th><th>Type</th><th>Surf.</th><th>Prix</th><th>€/m²</th><th></th></tr></thead>
+      <tbody id="comp-tbody"></tbody>
+    </table>
+    <button class="btn btn-out btn-full" onclick="ajouterComparable()">+ Ajouter un comparable</button>
+
+    <div style="background:var(--copperbg);border-radius:8px;padding:14px;text-align:center;margin-top:14px;display:none" id="comp-summary">
+      <div style="font-size:.7rem;color:var(--copper2);font-weight:700;text-transform:uppercase;letter-spacing:.08em">Prix moyen des comparables</div>
+      <div style="font-family:Playfair Display,serif;font-size:1.6rem;color:var(--ink)" id="comp-prix-moyen">—</div>
+      <div style="font-size:.72rem;color:var(--ink3)" id="comp-count">—</div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ 6. AJUSTEMENTS & ESTIMATION ═══════════════ -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-icon">🎯</div>
+      <div>
+        <div class="card-step">Étape 6</div>
+        <div class="card-title">Coefficients d'ajustement & estimation</div>
+      </div>
+    </div>
+    <div style="font-size:.8rem;color:var(--ink3);margin-bottom:14px">À partir du prix moyen des comparables, ajustez selon les spécificités du bien.</div>
+
+    <div class="adj-row"><span class="adj-label">Prix de référence (€/m²)</span><input class="adj-input" id="adj_base" placeholder="ex : 3 200"><span class="adj-unit">€/m²</span></div>
+    <div class="adj-row"><span class="adj-label">Étage / hauteur</span><input class="adj-input" id="adj_etage" placeholder="ex : +5" value="0"><span class="adj-unit">%</span></div>
+    <div class="adj-row"><span class="adj-label">Exposition / luminosité</span><input class="adj-input" id="adj_expo" placeholder="ex : +5" value="0"><span class="adj-unit">%</span></div>
+    <div class="adj-row"><span class="adj-label">État général</span><input class="adj-input" id="adj_etat" placeholder="ex : -8" value="0"><span class="adj-unit">%</span></div>
+    <div class="adj-row"><span class="adj-label">Vue</span><input class="adj-input" id="adj_vue" placeholder="ex : +3" value="0"><span class="adj-unit">%</span></div>
+    <div class="adj-row"><span class="adj-label">Extérieur (balcon/terrasse/jardin)</span><input class="adj-input" id="adj_exterieur" placeholder="ex : +5" value="0"><span class="adj-unit">%</span></div>
+    <div class="adj-row"><span class="adj-label">Parking / garage</span><input class="adj-input" id="adj_parking" placeholder="ex : 8 000" value="0"><span class="adj-unit">€</span></div>
+    <div class="adj-row"><span class="adj-label">Travaux à prévoir</span><input class="adj-input" id="adj_travaux" placeholder="ex : -15 000" value="0"><span class="adj-unit">€</span></div>
+    <div class="adj-row"><span class="adj-label">Autre (vis-à-vis, bruit, copropriété...)</span><input class="adj-input" id="adj_autre" placeholder="0" value="0"><span class="adj-unit">%</span></div>
+
+    <button class="btn btn-ink btn-full" onclick="calculerEstimation()" style="margin-top:16px">🎯 Calculer l'estimation</button>
+
+    <div id="result-area" style="display:none;margin-top:20px">
+      <div class="result-block">
+        <div class="result-label">Valeur estimée (calculée)</div>
+        <div class="result-val" id="res-estimee">—</div>
+        <div class="result-range" id="res-range">—</div>
+      </div>
+
+      <div style="background:var(--copperbg);border:1.5px solid var(--copper);border-radius:10px;padding:18px;margin-bottom:16px;">
+        <div style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--copper2);margin-bottom:8px;text-align:center;">✏️ Prix final retenu (modifiable)</div>
+        <div style="display:flex;align-items:center;gap:10px;justify-content:center;">
+          <input type="number" id="prix-final" placeholder="ex : 245 000" style="font-family:'Playfair Display',serif;font-size:1.6rem;font-weight:700;color:var(--ink);background:#fff;border:1.5px solid var(--copper);border-radius:8px;padding:10px 16px;width:220px;text-align:center;">
+          <span style="font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--copper2);font-weight:700;">€</span>
+        </div>
+        <div style="font-size:.72rem;color:var(--ink3);text-align:center;margin-top:8px;font-style:italic;">Ce prix sera celui affiché dans l'avis de valeur PDF</div>
+      </div>
+
+      <div style="background:var(--white);border:1px solid var(--line);border-radius:8px;padding:16px;font-size:.84rem">
+        <div style="font-weight:700;color:var(--ink);margin-bottom:8px">Détail du calcul</div>
+        <div id="res-detail"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+//  ÉTAT DE L'APPLICATION
+// ═══════════════════════════════════════════════════════════════════════════
+var bienGeo = {lat:null, lon:null, cp:null, ville:null, codeInsee:null};
+var comparables = [];
+var map = null;
+var bienMarker = null;
+var compMarkers = [];
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  CARTE LEAFLET
+// ═══════════════════════════════════════════════════════════════════════════
+function initMap(lat, lon){
+  if(!map){
+    map = L.map('map').setView([lat || 46.5, lon || 2.5], lat ? 14 : 6);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap',
+      maxZoom: 19
+    }).addTo(map);
+  } else {
+    map.setView([lat, lon], 14);
+  }
+  if(lat && lon){
+    if(bienMarker) map.removeLayer(bienMarker);
+    var icon = L.divIcon({
+      html: '<div style="background:#B87333;color:#fff;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)">📍</div>',
+      iconSize:[32,32], iconAnchor:[16,16], className:''
+    });
+    bienMarker = L.marker([lat, lon], {icon:icon}).addTo(map).bindPopup('<b>Bien à estimer</b>');
+  }
+}
+document.addEventListener('DOMContentLoaded', function(){
+  initMap(null, null);
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  GÉOCODAGE & DONNÉES COMMUNE
+// ═══════════════════════════════════════════════════════════════════════════
+var cpTimer = null;
+function autoCP(){
+  clearTimeout(cpTimer);
+  cpTimer = setTimeout(function(){
+    var ville = document.getElementById('ville').value.trim();
+    if(ville.length < 2) return;
+    fetch('https://api-adresse.data.gouv.fr/search/?q=' + encodeURIComponent(ville) + '&type=municipality&limit=1')
+      .then(function(r){return r.json()})
+      .then(function(d){
+        if(d.features && d.features.length){
+          var p = d.features[0].properties;
+          document.getElementById('cp').value = p.postcode || '';
+          bienGeo.cp = p.postcode || '';
+          bienGeo.codeInsee = p.citycode || '';
+        }
+      }).catch(function(){});
+  }, 400);
+}
+
+function chargerSecteur(){
+  var rue = document.getElementById('rue').value.trim();
+  var ville = document.getElementById('ville').value.trim();
+  if(!rue || !ville){
+    alert('Renseignez l\'adresse complète');
+    return;
+  }
+  var status = document.getElementById('charge-status');
+  status.style.display = 'block';
+  status.textContent = '🔍 Géocodage...';
+  status.style.color = 'var(--blue)';
+
+  var q = rue + ', ' + ville;
+  fetch('https://api-adresse.data.gouv.fr/search/?q=' + encodeURIComponent(q) + '&limit=1')
+    .then(function(r){return r.json()})
+    .then(function(d){
+      if(!d.features || !d.features.length){
+        status.textContent = '❌ Adresse non trouvée';
+        status.style.color = 'var(--red)';
+        return;
+      }
+      var f = d.features[0];
+      bienGeo.lat = f.geometry.coordinates[1];
+      bienGeo.lon = f.geometry.coordinates[0];
+      bienGeo.cp = f.properties.postcode || '';
+      bienGeo.ville = f.properties.city || '';
+      bienGeo.codeInsee = f.properties.citycode || '';
+      document.getElementById('cp').value = bienGeo.cp;
+
+      initMap(bienGeo.lat, bienGeo.lon);
+
+      // Charger population via API geo.gouv
+      if(bienGeo.codeInsee){
+        fetch('https://geo.api.gouv.fr/communes/' + bienGeo.codeInsee + '?fields=population,nom,codesPostaux')
+          .then(function(r){return r.json()})
+          .then(function(c){
+            if(c.population){
+              document.getElementById('s_population').textContent = c.population.toLocaleString('fr-FR') + ' hab';
+              document.getElementById('s_pop_sub').textContent = c.nom || '';
+            }
+          }).catch(function(){});
+      }
+
+      status.textContent = '✅ ' + f.properties.label;
+      status.style.color = 'var(--green)';
+      // Charger INSEE automatiquement après géocodage
+      if(typeof chargerINSEE === 'function') chargerINSEE();
+    })
+    .catch(function(err){
+      status.textContent = '⚠️ Erreur de connexion';
+      status.style.color = 'var(--red)';
+    });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  LIENS EXTERNES
+// ═══════════════════════════════════════════════════════════════════════════
+function getAdresseComplete(){
+  var rue = document.getElementById('rue').value.trim();
+  var ville = document.getElementById('ville').value.trim();
+  return (rue + ', ' + ville).replace(/^, |, $/g,'');
+}
+function ouvrirGeorisques(){
+  var a = getAdresseComplete();
+  window.open('https://errial.georisques.gouv.fr/#/' + (a ? '?adresse=' + encodeURIComponent(a) : ''), '_blank');
+}
+function ouvrirDVF(){
+  var cp = bienGeo.cp || document.getElementById('cp').value;
+  window.open('https://app.dvf.etalab.gouv.fr/' + (cp ? '?code_postal=' + encodeURIComponent(cp) : ''), '_blank');
+}
+function ouvrirMeilleursAgents(){
+  var v = (document.getElementById('ville').value||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,'-');
+  window.open('https://www.meilleursagents.com/prix-immobilier/' + (v ? v + '/' : ''), '_blank');
+}
+function ouvrirCadastre(){
+  window.open('https://www.cadastre.gouv.fr/scpc/rechercherPlan.do', '_blank');
+}
+function ouvrirInsee(){
+  if(bienGeo.codeInsee){
+    window.open('https://www.insee.fr/fr/statistiques/2011101?geo=COM-' + bienGeo.codeInsee, '_blank');
+  } else {
+    window.open('https://statistiques-locales.insee.fr/', '_blank');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  COMPARABLES — saisie manuelle avec géolocalisation
+// ═══════════════════════════════════════════════════════════════════════════
+function ajouterComparable(){
+  comparables.push({adresse:'', type:'Appart', surface:'', prix:'', lat:null, lon:null, id:Date.now()+Math.random()});
+  renderComparables();
+}
+function renderComparables(){
+  var tbody = document.getElementById('comp-tbody');
+  tbody.innerHTML = comparables.map(function(c, idx){
+    var prixM2 = (c.prix && c.surface) ? Math.round(parseFloat(c.prix)/parseFloat(c.surface)).toLocaleString('fr-FR') : '';
+    return '<tr>' +
+      '<td><input type="text" placeholder="Adresse" value="'+(c.adresse||'')+'" onchange="updateComp('+idx+',\'adresse\',this.value)" onblur="geocodeComp('+idx+')"></td>' +
+      '<td><input type="text" placeholder="Appart" value="'+(c.type||'')+'" onchange="updateComp('+idx+',\'type\',this.value)" style="width:60px"></td>' +
+      '<td><input type="number" placeholder="m²" value="'+(c.surface||'')+'" onchange="updateComp('+idx+',\'surface\',this.value);refreshSummary()" style="width:55px"></td>' +
+      '<td><input type="number" placeholder="€" value="'+(c.prix||'')+'" onchange="updateComp('+idx+',\'prix\',this.value);refreshSummary()" style="width:80px"></td>' +
+      '<td style="font-weight:700;color:var(--copper2);font-size:.78rem">'+prixM2+' €</td>' +
+      '<td><button class="del-btn" onclick="suppComp('+idx+')">🗑️</button></td>' +
+    '</tr>';
+  }).join('');
+  refreshSummary();
+}
+function updateComp(idx, field, val){
+  if(comparables[idx]) comparables[idx][field] = val;
+}
+function suppComp(idx){
+  if(compMarkers[idx]) map.removeLayer(compMarkers[idx]);
+  comparables.splice(idx, 1);
+  compMarkers.splice(idx, 1);
+  renderComparables();
+  refreshMarkers();
+}
+function geocodeComp(idx){
+  var c = comparables[idx];
+  if(!c || !c.adresse) return;
+  var query = c.adresse;
+  if(bienGeo.ville && c.adresse.indexOf(bienGeo.ville) === -1) query += ', ' + bienGeo.ville;
+  fetch('https://api-adresse.data.gouv.fr/search/?q=' + encodeURIComponent(query) + '&limit=1')
+    .then(function(r){return r.json()})
+    .then(function(d){
+      if(d.features && d.features.length){
+        c.lat = d.features[0].geometry.coordinates[1];
+        c.lon = d.features[0].geometry.coordinates[0];
+        refreshMarkers();
+      }
+    }).catch(function(){});
+}
+function refreshMarkers(){
+  // Supprimer anciens markers
+  compMarkers.forEach(function(m){ if(m) map.removeLayer(m); });
+  compMarkers = [];
+  comparables.forEach(function(c, idx){
+    if(c.lat && c.lon){
+      var prixM2 = (c.prix && c.surface) ? Math.round(parseFloat(c.prix)/parseFloat(c.surface)) : '?';
+      var icon = L.divIcon({
+        html: '<div style="background:#fff;border:2px solid #2E5DA8;color:#2E5DA8;padding:3px 8px;border-radius:14px;font-weight:700;font-size:.75rem;box-shadow:0 2px 4px rgba(0,0,0,.2);white-space:nowrap">'+prixM2+'€</div>',
+        iconSize:[60,28], iconAnchor:[30,14], className:''
+      });
+      var m = L.marker([c.lat, c.lon], {icon:icon}).addTo(map).bindPopup(
+        '<b>' + (c.type||'Bien') + '</b><br>' + (c.adresse||'') + '<br>' +
+        (c.surface ? c.surface + ' m² · ' : '') + (c.prix ? parseInt(c.prix).toLocaleString('fr-FR') + ' €' : '')
+      );
+      compMarkers.push(m);
+    } else {
+      compMarkers.push(null);
+    }
+  });
+}
+function refreshSummary(){
+  var summary = document.getElementById('comp-summary');
+  var prixM2List = comparables
+    .filter(function(c){return c.prix && c.surface && parseFloat(c.surface)>0})
+    .map(function(c){return parseFloat(c.prix)/parseFloat(c.surface)})
+    .filter(function(v){return v > 300 && v < 25000});
+  if(prixM2List.length === 0){ summary.style.display = 'none'; return; }
+  var moy = Math.round(prixM2List.reduce(function(a,b){return a+b},0) / prixM2List.length);
+  summary.style.display = 'block';
+  document.getElementById('comp-prix-moyen').textContent = moy.toLocaleString('fr-FR') + ' €/m²';
+  document.getElementById('comp-count').textContent = prixM2List.length + ' comparable' + (prixM2List.length>1?'s':'') + ' valide' + (prixM2List.length>1?'s':'');
+  // Auto-remplir le prix de référence
+  if(!document.getElementById('adj_base').value) document.getElementById('adj_base').value = moy;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  ESTIMATION
+// ═══════════════════════════════════════════════════════════════════════════
+function calculerEstimation(){
+  var base = parseFloat(document.getElementById('adj_base').value) || 0;
+  var surface = parseFloat(document.getElementById('surface').value) || 0;
+  if(!base || !surface){
+    alert('Renseignez la surface et le prix de référence (€/m²)');
+    return;
+  }
+  var aEtage = parseFloat(document.getElementById('adj_etage').value) || 0;
+  var aExpo = parseFloat(document.getElementById('adj_expo').value) || 0;
+  var aEtat = parseFloat(document.getElementById('adj_etat').value) || 0;
+  var aVue = parseFloat(document.getElementById('adj_vue').value) || 0;
+  var aExt = parseFloat(document.getElementById('adj_exterieur').value) || 0;
+  var aAutre = parseFloat(document.getElementById('adj_autre').value) || 0;
+  var aParking = parseFloat(document.getElementById('adj_parking').value) || 0;
+  var aTravaux = parseFloat(document.getElementById('adj_travaux').value) || 0;
+
+  var totalPct = aEtage + aExpo + aEtat + aVue + aExt + aAutre;
+  var prixAjuste = base * (1 + totalPct/100);
+  var valeurBien = prixAjuste * surface;
+  var valeurFinale = valeurBien + aParking + aTravaux;
+
+  var basse = Math.round(valeurFinale * 0.95 / 1000) * 1000;
+  var haute = Math.round(valeurFinale * 1.05 / 1000) * 1000;
+  var estimee = Math.round(valeurFinale / 1000) * 1000;
+
+  document.getElementById('res-estimee').textContent = estimee.toLocaleString('fr-FR') + ' €';
+  document.getElementById('res-range').textContent = 'Fourchette : ' + basse.toLocaleString('fr-FR') + ' € — ' + haute.toLocaleString('fr-FR') + ' €';
+
+  var detail = '<div style="display:grid;grid-template-columns:1fr auto;gap:8px;font-size:.82rem">';
+  detail += '<div>Prix de référence × surface</div><div style="text-align:right">' + base.toLocaleString('fr-FR') + ' × ' + surface + ' = ' + (base*surface).toLocaleString('fr-FR') + ' €</div>';
+  detail += '<div>Ajustements (% sur prix m²)</div><div style="text-align:right;color:'+(totalPct>=0?'var(--green)':'var(--red)')+'">' + (totalPct>=0?'+':'') + totalPct.toFixed(1) + '%</div>';
+  detail += '<div>Valeur ajustée</div><div style="text-align:right;font-weight:700">' + Math.round(valeurBien).toLocaleString('fr-FR') + ' €</div>';
+  if(aParking) detail += '<div>Parking / Garage</div><div style="text-align:right;color:var(--green)">+' + aParking.toLocaleString('fr-FR') + ' €</div>';
+  if(aTravaux) detail += '<div>Travaux</div><div style="text-align:right;color:'+(aTravaux>=0?'var(--green)':'var(--red)')+'">' + (aTravaux>=0?'+':'') + aTravaux.toLocaleString('fr-FR') + ' €</div>';
+  detail += '<div style="font-weight:700;border-top:1px solid var(--line);padding-top:6px;margin-top:4px">Valeur finale</div><div style="text-align:right;font-weight:700;color:var(--copper2);font-size:1rem;border-top:1px solid var(--line);padding-top:6px;margin-top:4px">' + Math.round(valeurFinale).toLocaleString('fr-FR') + ' €</div>';
+  detail += '</div>';
+  document.getElementById('res-detail').innerHTML = detail;
+
+  // Pré-remplir le prix final modifiable avec la valeur calculée
+  document.getElementById('prix-final').value = estimee;
+
+  document.getElementById('result-area').style.display = 'block';
+  document.getElementById('result-area').scrollIntoView({behavior:'smooth'});
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  PHOTOS DU BIEN
+// ═══════════════════════════════════════════════════════════════════════════
+var photosBien = [];
+
+function ajoutPhoto(input){
+  if(input.files && input.files[0]) lirePhoto(input.files[0]);
+  input.value = '';
+}
+function ajoutPhotos(input){
+  if(input.files){
+    for(var i=0; i<input.files.length; i++) lirePhoto(input.files[i]);
+  }
+  input.value = '';
+}
+function lirePhoto(file){
+  // Compresser à 1200px max pour ne pas alourdir le PDF
+  var reader = new FileReader();
+  reader.onload = function(e){
+    var img = new Image();
+    img.onload = function(){
+      var maxW = 1200;
+      var scale = Math.min(1, maxW / img.width);
+      var w = Math.round(img.width * scale);
+      var h = Math.round(img.height * scale);
+      var canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      var dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+      photosBien.push({src: dataUrl, w: w, h: h});
+      renderPhotos();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function supprimerPhoto(idx){
+  photosBien.splice(idx, 1);
+  renderPhotos();
+}
+function renderPhotos(){
+  var grid = document.getElementById('photos-grid');
+  var count = document.getElementById('photos-count');
+  if(!photosBien.length){ grid.innerHTML = ''; count.textContent = ''; return; }
+  grid.innerHTML = photosBien.map(function(p, i){
+    return '<div style="position:relative;border-radius:6px;overflow:hidden;aspect-ratio:4/3;background:#eee;">' +
+      '<img src="'+p.src+'" style="width:100%;height:100%;object-fit:cover;">' +
+      '<button onclick="supprimerPhoto('+i+')" style="position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;border:none;font-size:.75rem;cursor:pointer;display:flex;align-items:center;justify-content:center;">✕</button>' +
+      '<div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.4);color:#fff;font-size:.65rem;padding:3px 6px;text-align:center;">Photo '+(i+1)+'</div>' +
+    '</div>';
+  }).join('');
+  count.textContent = photosBien.length + ' photo' + (photosBien.length>1?'s':'') + ' · seront ajoutées au PDF';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  DVF AUTOMATIQUE
+// ═══════════════════════════════════════════════════════════════════════════
+async function chargerDVF(){
+  if(!bienGeo.lat || !bienGeo.lon){
+    alert('Cliquez d\'abord sur "Charger les données du secteur" pour géolocaliser l\'adresse.');
+    return;
+  }
+
+  var status = document.getElementById('dvf-status');
+  var results = document.getElementById('dvf-auto-results');
+  status.style.display = 'block';
+  status.textContent = '🔍 Chargement des ventes DVF...';
+  status.style.color = 'var(--blue)';
+
+  var surface = parseFloat(document.getElementById('surface').value) || 0;
+  var anneeMin = new Date().getFullYear() - 5;
+
+  // Plusieurs endpoints à tester dans l'ordre
+  var endpoints = [
+    '/api/dvf?lat=' + bienGeo.lat + '&lon=' + bienGeo.lon + '&dist=500',
+    'https://corsproxy.io/?url=' + encodeURIComponent('/api/dvf?lat=' + bienGeo.lat + '&lon=' + bienGeo.lon + '&dist=500'),
+    'https://api.allorigins.win/raw?url=' + encodeURIComponent('/api/dvf?lat=' + bienGeo.lat + '&lon=' + bienGeo.lon + '&dist=500')
+  ];
+
+  var data = null;
+  var lastErr = null;
+
+  for(var i = 0; i < endpoints.length; i++){
+    try {
+      status.textContent = '🔍 Tentative ' + (i+1) + '/3...';
+      var resp = await fetch(endpoints[i], {signal: AbortSignal.timeout(8000)});
+      if(!resp.ok) throw new Error('HTTP ' + resp.status);
+      data = await resp.json();
+      console.log('DVF OK via endpoint', i, data);
+      break;
+    } catch(e){
+      lastErr = e;
+      console.warn('DVF endpoint', i, 'failed:', e.message);
+    }
+  }
+
+  if(!data){
+    status.textContent = '⚠️ DVF indisponible. Consultez le lien DVF officiel ci-dessous et saisissez les comparables manuellement.';
+    status.style.color = 'var(--amber)';
+    return;
+  }
+
+  // Parser les données
+  var rawList = [];
+  if(data.resultats && data.resultats.length > 0) rawList = data.resultats;
+  else if(data.features && data.features.length > 0) rawList = data.features.map(function(f){ return f.properties || f; });
+  else if(Array.isArray(data)) rawList = data;
+
+  var ventes = [];
+  rawList.forEach(function(v){
+    var nature = (v.nature_mutation || '').toLowerCase();
+    if(nature && nature.indexOf('vente') === -1 && nature.indexOf('adjud') === -1) return;
+    var valeur = parseFloat(v.valeur_fonciere || 0);
+    if(valeur < 20000) return;
+    var surf = parseFloat(v.surface_reelle_bati || 0);
+    if(surf < 10) return;
+    var date = v.date_mutation || '';
+    var annee = date ? parseInt(date.split('-')[0]) : 0;
+    if(annee > 0 && annee < anneeMin) return;
+    if(surface > 0 && (surf < surface*0.5 || surf > surface*1.5)) return;
+    ventes.push({
+      date: date, type: v.type_local || 'Bien',
+      surface: surf, prix: valeur, prixM2: Math.round(valeur/surf),
+      adresse: ((v.adresse_numero||'') + ' ' + (v.adresse_nom_voie||'')).trim()
+    });
+  });
+
+  ventes.sort(function(a,b){ return (b.date||'').localeCompare(a.date||''); });
+  ventes = ventes.slice(0, 15);
+
+  if(ventes.length === 0){
+    status.textContent = '⚠️ Aucune vente similaire trouvée (500m, 5 ans). Saisissez manuellement.';
+    status.style.color = 'var(--amber)';
+    return;
+  }
+
+  // Médiane
+  var px = ventes.filter(function(v){ return v.prixM2 > 300 && v.prixM2 < 25000; })
+                 .map(function(v){ return v.prixM2; }).sort(function(a,b){ return a-b; });
+  var median = px.length > 0 ? px[Math.floor(px.length/2)] : 0;
+
+  results.style.display = 'block';
+  if(median > 0){
+    document.getElementById('dvf-summary-auto').style.display = 'block';
+    document.getElementById('dvf-median-auto').textContent = median.toLocaleString('fr-FR') + ' €/m²';
+    document.getElementById('dvf-count-auto').textContent = ventes.length + ' vente' + (ventes.length>1?'s':'') + ' similaire' + (ventes.length>1?'s':'') + ' · 5 dernières années';
+    if(!document.getElementById('adj_base').value) document.getElementById('adj_base').value = median;
+  }
+
+  document.getElementById('dvf-list-auto').innerHTML = ventes.map(function(v, idx){
+    var dateStr = v.date ? v.date.split('-').reverse().join('/') : '—';
+    var vJson = JSON.stringify(v).replace(/"/g, '&quot;');
+    return '<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid var(--bg);font-size:.78rem;">' +
+      '<div style="flex:1;min-width:0;">' +
+        '<div style="font-weight:600;">' + (v.type||'Bien') + ' · ' + Math.round(v.surface) + ' m²</div>' +
+        '<div style="font-size:.68rem;color:var(--ink3);">' + (v.adresse||'—') + ' · ' + dateStr + '</div>' +
+      '</div>' +
+      '<div style="text-align:right;flex-shrink:0;margin-left:8px;">' +
+        '<div style="font-weight:700;">' + Math.round(v.prix).toLocaleString('fr-FR') + ' €</div>' +
+        (v.prixM2 > 0 ? '<div style="font-size:.68rem;color:var(--copper2);">' + v.prixM2.toLocaleString('fr-FR') + ' €/m²</div>' : '') +
+      '</div>' +
+      '<button onclick="ajouterComparableAuto(JSON.parse(this.dataset.v))" data-v="' + vJson + '" style="margin-left:6px;padding:3px 8px;background:var(--copperbg);border:1px solid var(--copper);border-radius:4px;font-size:.65rem;font-weight:600;color:var(--copper2);cursor:pointer;white-space:nowrap;">+ Ajouter</button>' +
+    '</div>';
+  }).join('');
+
+  status.textContent = '✅ ' + ventes.length + ' ventes · Prix référence : ' + median.toLocaleString('fr-FR') + ' €/m²';
+  status.style.color = 'var(--green)';
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  INSEE AUTOMATIQUE (via API Open Data INSEE + geo.api.gouv.fr)
+// ═══════════════════════════════════════════════════════════════════════════
+async function chargerINSEE(){
+  if(!bienGeo.codeInsee) return;
+
+  var status = document.getElementById('insee-status');
+  if(status){ status.style.display='block'; status.textContent='📊 Données INSEE en cours...'; status.style.color='var(--blue)'; }
+
+  try {
+    // Population via geo.api.gouv.fr (pas de CORS, fonctionne partout)
+    var r = await fetch('https://geo.api.gouv.fr/communes/' + bienGeo.codeInsee + '?fields=population,nom,codesPostaux');
+    var commune = await r.json();
+    if(commune.population){
+      document.getElementById('s_population').textContent = commune.population.toLocaleString('fr-FR') + ' hab';
+      document.getElementById('s_pop_sub').textContent = commune.nom || '';
+    }
+
+    // Données complémentaires : taux de chômage via INSEE sirène / stats locales
+    // On essaie plusieurs sources
+    var chomOK = false;
+    var sources = [
+      'https://corsproxy.io/?url=' + encodeURIComponent('https://statistiques-locales.insee.fr/api/v2/donnees/communes/' + bienGeo.codeInsee + '/T_TXCHO?annee=2021'),
+      'https://api.allorigins.win/raw?url=' + encodeURIComponent('https://geo.api.gouv.fr/communes/' + bienGeo.codeInsee + '?fields=population')
+    ];
+
+    for(var i=0; i<sources.length && !chomOK; i++){
+      try {
+        var r2 = await fetch(sources[i], {signal: AbortSignal.timeout(5000)});
+        if(r2.ok){
+          var d2 = await r2.json();
+          if(d2 && d2.valeur){
+            var elC = document.getElementById('i_chomage');
+            if(elC && !elC.value) elC.value = parseFloat(d2.valeur).toFixed(1);
+            chomOK = true;
+          }
+        }
+      } catch(e2){ /* try next */ }
+    }
+
+    if(status){
+      status.textContent = '✅ Population chargée · Complétez revenu, CSP et vacance via le lien INSEE ci-dessous';
+      status.style.color = 'var(--green)';
+    }
+
+  } catch(err){
+    console.error('INSEE error:', err);
+    if(status){ status.textContent = '⚠️ Données INSEE partielles. Complétez manuellement.'; status.style.color='var(--amber)'; }
+  }
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  EXPORT PDF
+// ═══════════════════════════════════════════════════════════════════════════
+async function exporterPDF(){
+  var resEstimee = document.getElementById('res-estimee').textContent;
+  if(resEstimee === '—'){
+    alert('Calculez d\'abord l\'estimation avant d\'exporter');
+    return;
+  }
+
+  var { jsPDF } = window.jspdf;
+  var pdf = new jsPDF('p', 'mm', 'a4');
+  var W = 210, H = 297, M = 15;
+
+  // ── EN-TÊTE SPORTING ──
+  pdf.setFillColor(15, 26, 46);
+  pdf.rect(0, 0, W, 35, 'F');
+  pdf.setTextColor(184, 115, 51);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(18);
+  pdf.text('SPORTING IMMOBILIER', M, 17);
+  pdf.setTextColor(255, 255, 255);
+  pdf.setFontSize(8);
+  pdf.setFont('helvetica', 'normal');
+  pdf.text('Agence Bordeaux : 19-21 rue Cdt Cousteau, 33100 Bordeaux', M, 24);
+  pdf.text('Agence Toulouse : 272 route de Launaguet, 31200 Toulouse', M, 29);
+  pdf.setTextColor(184, 115, 51);
+  pdf.setFontSize(9);
+  pdf.text('AVIS DE VALEUR', W - M, 17, {align:'right'});
+  pdf.setTextColor(255, 255, 255);
+  pdf.setFontSize(7);
+  pdf.text(new Date().toLocaleDateString('fr-FR'), W - M, 24, {align:'right'});
+  pdf.text('Ronan Papillon · Conseiller', W - M, 29, {align:'right'});
+
+  var y = 45;
+
+  // ── BIEN ──
+  pdf.setTextColor(15, 26, 46);
+  pdf.setFont('helvetica','bold'); pdf.setFontSize(11);
+  pdf.text('LE BIEN', M, y); y += 6;
+  pdf.setDrawColor(184, 115, 51); pdf.setLineWidth(.4); pdf.line(M, y, W-M, y); y += 5;
+
+  pdf.setFont('helvetica','normal'); pdf.setFontSize(9);
+  var rue = document.getElementById('rue').value;
+  var ville = document.getElementById('ville').value;
+  var cp = document.getElementById('cp').value;
+  pdf.text('Adresse : ' + rue + ', ' + cp + ' ' + ville, M, y); y += 5;
+
+  var type = document.getElementById('type').value;
+  var surface = document.getElementById('surface').value;
+  var pieces = document.getElementById('pieces').value;
+  var annee = document.getElementById('annee').value;
+  var etat = document.getElementById('etat').value;
+  var etage = document.getElementById('etage').value;
+  var expo = document.getElementById('exposition').value;
+
+  pdf.text('Type : ' + type + ' · Surface : ' + surface + ' m² · ' + pieces + ' pièces', M, y); y += 5;
+  pdf.text('Année : ' + annee + ' · État : ' + etat + ' · Étage : ' + etage + ' · Exposition : ' + expo, M, y); y += 8;
+
+  // ── ESTIMATION ──
+  pdf.setFillColor(15, 26, 46);
+  pdf.rect(M, y, W-2*M, 26, 'F');
+  pdf.setTextColor(184, 115, 51);
+  pdf.setFont('helvetica','bold'); pdf.setFontSize(8);
+  pdf.text('VALEUR ESTIMÉE', W/2, y+7, {align:'center'});
+  pdf.setTextColor(255, 255, 255);
+  pdf.setFontSize(20);
+  // Utiliser le prix final modifié si renseigné, sinon la valeur calculée
+  var prixFinal = parseFloat(document.getElementById('prix-final').value);
+  var prixAffiche = prixFinal ? prixFinal.toLocaleString('fr-FR') + ' €' : resEstimee;
+  pdf.text(prixAffiche, W/2, y+17, {align:'center'});
+  pdf.setFontSize(8); pdf.setFont('helvetica','normal');
+  pdf.text(document.getElementById('res-range').textContent, W/2, y+23, {align:'center'});
+  y += 32;
+
+  // ── DONNÉES SECTEUR ──
+  pdf.setTextColor(15, 26, 46); pdf.setFont('helvetica','bold'); pdf.setFontSize(11);
+  pdf.text('DONNÉES DU SECTEUR', M, y); y += 6;
+  pdf.setDrawColor(184, 115, 51); pdf.line(M, y, W-M, y); y += 5;
+
+  pdf.setFont('helvetica','normal'); pdf.setFontSize(9);
+  var pop = document.getElementById('s_population').textContent;
+  var revenu = document.getElementById('i_revenu').value;
+  var chomage = document.getElementById('i_chomage').value;
+  var cadres = document.getElementById('i_csp_cadres').value;
+  var emp = document.getElementById('i_csp_emp').value;
+  var vacants = document.getElementById('i_vacants').value;
+
+  pdf.text('Population : ' + pop, M, y);
+  pdf.text('Revenu médian : ' + (revenu||'—') + ' €/an', M+90, y); y += 5;
+  pdf.text('Chômage : ' + (chomage||'—') + ' %', M, y);
+  pdf.text('Logements vacants : ' + (vacants||'—') + ' %', M+90, y); y += 5;
+  pdf.text('Cadres et prof. sup. : ' + (cadres||'—') + ' %', M, y);
+  pdf.text('Employés/Ouvriers : ' + (emp||'—') + ' %', M+90, y); y += 8;
+
+  // ── GÉORISQUES ──
+  pdf.setFont('helvetica','bold'); pdf.setFontSize(11);
+  pdf.text('POINTS DE VIGILANCE', M, y); y += 6;
+  pdf.setDrawColor(184, 115, 51); pdf.line(M, y, W-M, y); y += 5;
+
+  var risques = [];
+  if(document.getElementById('f_inondation').checked) risques.push('Risque inondation');
+  if(document.getElementById('f_argile').checked) risques.push('Retrait-gonflement des argiles');
+  if(document.getElementById('f_seisme').checked) risques.push('Zone sismique');
+  if(document.getElementById('f_radon').checked) risques.push('Radon (potentiel élevé)');
+  if(document.getElementById('f_pollution').checked) risques.push('Sites pollués à proximité');
+  if(document.getElementById('f_tmd').checked) risques.push('TMD');
+  if(document.getElementById('f_industriel').checked) risques.push('Risque industriel');
+  if(document.getElementById('f_mouvement').checked) risques.push('Mouvement de terrain');
+
+  pdf.setFont('helvetica','normal'); pdf.setFontSize(9);
+  if(risques.length){
+    risques.forEach(function(r){ pdf.text('• ' + r, M+2, y); y += 5; });
+  } else {
+    pdf.text('Aucun risque identifié.', M, y); y += 5;
+  }
+  var geoCom = document.getElementById('geo_commentaire').value;
+  if(geoCom){
+    pdf.setFontSize(8); pdf.setTextColor(90,104,130);
+    var lines = pdf.splitTextToSize(geoCom, W-2*M-4);
+    pdf.text(lines, M+2, y); y += lines.length * 4;
+  }
+  y += 4;
+
+  // ── DVF AUTOMATIQUE ──
+  var dvfMedian = document.getElementById('dvf-median-auto');
+  var dvfCount = document.getElementById('dvf-count-auto');
+  var dvfListEl = document.getElementById('dvf-list-auto');
+  if(dvfMedian && dvfMedian.textContent !== '—'){
+    if(y > 220){ pdf.addPage(); y = M; }
+    pdf.setTextColor(15,26,46); pdf.setFont('helvetica','bold'); pdf.setFontSize(11);
+    pdf.text('DONNÉES DVF — VENTES SIMILAIRES (5 ANS)', M, y); y += 6;
+    pdf.setDrawColor(184,115,51); pdf.line(M, y, W-M, y); y += 5;
+    pdf.setFont('helvetica','normal'); pdf.setFontSize(9);
+    pdf.setFillColor(248, 240, 230);
+    pdf.rect(M, y, W-2*M, 14, 'F');
+    pdf.setTextColor(154,94,40); pdf.setFont('helvetica','bold'); pdf.setFontSize(8);
+    pdf.text('Prix médian au m² :', M+4, y+6);
+    pdf.setFontSize(13);
+    pdf.text(dvfMedian.textContent, M+50, y+6);
+    pdf.setFontSize(8); pdf.setTextColor(90,104,130);
+    pdf.text(dvfCount.textContent || '', M+4, y+11);
+    y += 18;
+    pdf.setTextColor(15,26,46); pdf.setFont('helvetica','normal'); pdf.setFontSize(8);
+    pdf.text('Adresse', M, y); pdf.text('Type', M+75, y); pdf.text('Surf.', M+105, y); pdf.text('Prix', M+125, y); pdf.text('€/m²', M+155, y);
+    y += 4; pdf.setDrawColor(200,200,200); pdf.line(M, y, W-M, y); y += 3;
+    // Lire les items de la liste DVF
+    var dvfItems = dvfListEl ? dvfListEl.querySelectorAll('div[style*="border-bottom"]') : [];
+    var dvfCount2 = 0;
+    dvfItems.forEach(function(item){
+      if(dvfCount2 >= 12) return;
+      if(y > H-25){ pdf.addPage(); y = M; }
+      var spans = item.querySelectorAll('div');
+      var leftTop = spans[1] ? spans[1].textContent.trim() : '';
+      var leftBot = spans[2] ? spans[2].textContent.trim() : '';
+      var rightTop = spans[3] ? spans[3].textContent.trim() : '';
+      var rightBot = spans[4] ? spans[4].textContent.trim() : '';
+      // Parser type + surface depuis leftTop (ex: "Appartement · 65 m²")
+      var typeStr = leftTop.split('·')[0].trim().substr(0,12);
+      var surfStr = leftTop.indexOf('·') > -1 ? leftTop.split('·')[1].trim() : '';
+      pdf.text(leftBot.substr(0,35), M, y);
+      pdf.text(typeStr, M+75, y);
+      pdf.text(surfStr, M+105, y);
+      pdf.text(rightTop, M+125, y);
+      pdf.text(rightBot, M+155, y);
+      y += 5; dvfCount2++;
+    });
+    y += 6;
+  }
+
+  // ── COMPARABLES ──
+  if(comparables.length){
+    if(y > 230){ pdf.addPage(); y = M; }
+    pdf.setTextColor(15,26,46); pdf.setFont('helvetica','bold'); pdf.setFontSize(11);
+    pdf.text('COMPARABLES DVF', M, y); y += 6;
+    pdf.setDrawColor(184,115,51); pdf.line(M, y, W-M, y); y += 5;
+
+    pdf.setFontSize(8); pdf.setFont('helvetica','bold');
+    pdf.text('Adresse', M, y); pdf.text('Type', M+85, y); pdf.text('Surf.', M+110, y); pdf.text('Prix', M+130, y); pdf.text('€/m²', M+160, y); y += 4;
+    pdf.setDrawColor(200,200,200); pdf.line(M, y, W-M, y); y += 4;
+    pdf.setFont('helvetica','normal');
+    comparables.forEach(function(c){
+      if(!c.prix || !c.surface) return;
+      var pm = Math.round(parseFloat(c.prix)/parseFloat(c.surface));
+      pdf.text((c.adresse||'').substr(0,40), M, y);
+      pdf.text(c.type||'', M+85, y);
+      pdf.text(c.surface+' m²', M+110, y);
+      pdf.text(parseInt(c.prix).toLocaleString('fr-FR')+' €', M+130, y);
+      pdf.text(pm.toLocaleString('fr-FR')+' €', M+160, y);
+      y += 5;
+    });
+    y += 4;
+  }
+
+  // ── NOTES ──
+  var notes = document.getElementById('notes').value;
+  if(notes){
+    if(y > 240){ pdf.addPage(); y = M; }
+    pdf.setFont('helvetica','bold'); pdf.setFontSize(11);
+    pdf.text('OBSERVATIONS', M, y); y += 6;
+    pdf.setDrawColor(184,115,51); pdf.line(M, y, W-M, y); y += 5;
+    pdf.setFont('helvetica','normal'); pdf.setFontSize(9);
+    var nLines = pdf.splitTextToSize(notes, W-2*M);
+    pdf.text(nLines, M, y); y += nLines.length * 4 + 4;
+  }
+
+  // ── PHOTOS DU BIEN ──
+  if(photosBien.length){
+    pdf.addPage();
+    var py = M;
+    pdf.setTextColor(15,26,46); pdf.setFont('helvetica','bold'); pdf.setFontSize(13);
+    pdf.text('PHOTOS DU BIEN', M, py); py += 6;
+    pdf.setDrawColor(184,115,51); pdf.line(M, py, W-M, py); py += 8;
+
+    // Grille 2 colonnes
+    var photoW = (W - 2*M - 8) / 2; // largeur d'une photo (2 colonnes, 8mm gap)
+    var photoH = photoW * 0.66; // ratio 3:2 approx
+    var col = 0;
+
+    photosBien.forEach(function(p, idx){
+      // Nouvelle page si plus de place
+      if(py + photoH > H - 20){
+        pdf.addPage();
+        py = M;
+        col = 0;
+        pdf.setTextColor(15,26,46); pdf.setFont('helvetica','bold'); pdf.setFontSize(13);
+        pdf.text('PHOTOS DU BIEN (suite)', M, py); py += 6;
+        pdf.setDrawColor(184,115,51); pdf.line(M, py, W-M, py); py += 8;
+      }
+
+      var x = M + col * (photoW + 8);
+      try {
+        pdf.addImage(p.src, 'JPEG', x, py, photoW, photoH);
+      } catch(e){ console.warn('Photo PDF error:', e); }
+
+      // Légende
+      pdf.setFont('helvetica','normal'); pdf.setFontSize(8); pdf.setTextColor(120,120,120);
+      pdf.text('Photo ' + (idx+1), x + photoW/2, py + photoH + 4, {align:'center'});
+
+      col++;
+      if(col >= 2){
+        col = 0;
+        py += photoH + 10;
+      }
+    });
+  }
+
+  // ── PIED DE PAGE (sur toutes les pages) ──
+  var pageCount = pdf.internal.getNumberOfPages();
+  for(var pg = 1; pg <= pageCount; pg++){
+    pdf.setPage(pg);
+    pdf.setFontSize(7); pdf.setTextColor(120,120,120);
+    pdf.text('Sporting Immobilier · SARL · Avis de valeur — Estimation indicative non contractuelle', W/2, H-10, {align:'center'});
+    pdf.text('Ronan Papillon · Conseiller immobilier · ' + new Date().toLocaleDateString('fr-FR') + '  ·  Page ' + pg + '/' + pageCount, W/2, H-6, {align:'center'});
+  }
+
+  var nom = (rue || 'estimation').replace(/[^a-zA-Z0-9]/g,'-');
+  pdf.save('avis-valeur-' + nom + '.pdf');
+}
+</script>
+</body>
+</html>
